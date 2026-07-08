@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>商务跟进系统</title>
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="商务看板">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%230052cc%22/><text x=%2250%22 y=%2265%22 font-size=%2250%22 text-anchor=%22middle%22 fill=%22white%22>💼</text></svg>">
+
+    <style>
+        /* 国际化简约排版与色彩变量 */
+        :root {
+            --bg-color: #f4f5f7;
+            --card-bg: #ffffff;
+            --text-primary: #171a21;
+            --text-secondary: #5e6c84;
+            --border-color: #dfe1e6;
+            
+            --primary-color: #0052cc;
+            --primary-hover: #0043a6;
+            --hover-bg: #f8f9fa;
+            
+            --danger-color: #de350b;
+            --danger-bg: #ffebe6;
+            --danger-border: #ff8f73;
+            
+            --warning-color: #d97706;
+            --warning-bg: #fef3c7;
+            --warning-border: #fcd34d;
+
+            --normal-color: #166534;
+            --normal-bg: #f0fdf4;
+            --normal-border: #bbf7d0;
+
+            --archived-bg: #f3f4f6;
+            --archived-border: #d1d5db;
+            --archived-text: #6b7280;
+
+            --input-bg: #fafbfc;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg-color); color: var(--text-primary); line-height: 1.5; padding: 20px; -webkit-tap-highlight-color: transparent; }
+        .container { max-width: 1000px; margin: 0 auto; padding-bottom: 40px; }
+        h1 { font-size: 24px; font-weight: 600; margin-bottom: 24px; letter-spacing: -0.5px; }
+
+        /* =========================================
+           🔥 核心优化区：顶部表单布局重构
+           ========================================= */
+        .form-section { background-color: var(--card-bg); padding: 24px; border-radius: 8px; box-shadow: 0 1px 3px rgba(9, 30, 66, 0.1); margin-bottom: 24px; }
+        
+        .form-inputs { display: grid; gap: 16px; grid-template-columns: 1fr; } /* 默认手机端单列 */
+        
+        /* 竖屏 iPad (大于 600px): 显示为 2x2 矩阵 */
+        @media (min-width: 600px) { 
+            .form-inputs { grid-template-columns: 1fr 1fr; } 
+        }
+        
+        /* 横屏 iPad / 电脑端 (大于 900px): 显示为平铺 4 列 */
+        @media (min-width: 900px) { 
+            .form-inputs { grid-template-columns: 1fr 1fr 1fr 1fr; } 
+        }
+
+        .form-actions { margin-top: 20px; display: flex; justify-content: flex-end; }
+        @media (max-width: 600px) { .form-actions button { width: 100%; } }
+        /* ========================================= */
+
+        .input-group { display: flex; flex-direction: column; }
+        .input-group label { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+        input[type="text"], input[type="date"], select { width: 100%; padding: 10px 12px; border: 2px solid var(--border-color); border-radius: 6px; font-size: 16px; background-color: var(--input-bg); transition: border-color 0.2s; outline: none; height: 41px; }
+        input[type="text"]:focus, input[type="date"]:focus, select:focus { border-color: var(--primary-color); background-color: #fff; }
+
+        button { padding: 8px 14px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; height: 38px; }
+        .btn-primary { background-color: var(--primary-color); color: white; height: 41px; font-size: 14px; padding: 0 24px;}
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-edit { background-color: transparent; color: var(--primary-color); border: 1px solid var(--primary-color); }
+        .btn-edit:hover { background-color: #e5efff; }
+        .btn-archive { background-color: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
+        .btn-archive:hover { background-color: #ebecf0; color: var(--text-primary); }
+        .btn-danger { background-color: transparent; color: var(--danger-color); border: 1px solid var(--danger-color);}
+        .btn-danger:hover { background-color: var(--danger-bg); }
+        .btn-restore { background-color: var(--normal-bg); color: var(--normal-color); border: 1px solid var(--normal-border); }
+        .btn-restore:hover { background-color: #22c55e; color: white; }
+        .btn-icon { background: transparent; color: var(--text-secondary); font-size: 16px; padding: 4px 8px; border: none; cursor: pointer; height: auto; }
+        .btn-icon:hover { color: var(--primary-color); transform: scale(1.1); }
+
+        .project-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 40px;}
+        .project-card { background-color: var(--card-bg); border-radius: 8px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.08); border: 1px solid var(--border-color); border-left: 5px solid var(--border-color); overflow: hidden; transition: all 0.2s; }
+        .project-card.project-danger { border-left-color: var(--danger-color); }
+        .project-card.project-warning { border-left-color: var(--warning-color); }
+        .project-card.project-normal { border-left-color: #22c55e; }
+        .project-card.project-archived { background-color: var(--archived-bg); border-color: var(--archived-border); border-left-color: #9ca3af; opacity: 0.85; }
+        .project-card.project-archived:hover { opacity: 1; }
+        .project-card.project-archived .project-header { background-color: transparent; }
+
+        .project-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; cursor: pointer; transition: background-color 0.2s; }
+        .project-header:hover { background-color: var(--hover-bg); }
+        .project-card.expanded .project-header { background-color: #f4f8fd; border-bottom: 1px solid var(--border-color); }
+        .project-card.project-archived.expanded .project-header { background-color: #e5e7eb; border-bottom: 1px solid var(--archived-border); }
+
+        .header-left { display: flex; align-items: center; gap: 16px; flex: 1; flex-wrap: wrap; }
+        .seq-num { font-size: 18px; font-weight: bold; color: #b3bac5; width: 32px; }
+        .expanded .seq-num { color: var(--primary-color); }
+        .project-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+        .project-contact { font-size: 13px; color: var(--text-secondary); margin-left: 12px; }
+
+        .header-badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+        .badge-danger { background-color: var(--danger-color); color: white; }
+        .badge-warning { background-color: var(--warning-bg); color: var(--warning-color); border: 1px solid var(--warning-border);}
+        .badge-normal { background-color: var(--normal-bg); color: var(--normal-color); border: 1px solid var(--normal-border); }
+        .badge-archived { background-color: #e5e7eb; color: var(--archived-text); border: 1px solid var(--archived-border); }
+
+        .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .arrow-icon { font-size: 12px; color: var(--text-secondary); transition: transform 0.3s ease; margin-left: 8px;}
+        .expanded .arrow-icon { transform: rotate(180deg); color: var(--primary-color); }
+
+        .project-details { display: none; padding: 24px; }
+        .project-card.expanded .project-details { display: block; }
+        .nodes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+
+        .node-card { border: 1px solid var(--border-color); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: all 0.3s; }
+        .node-card.danger-alert { border: 2px solid var(--danger-border); background-color: var(--danger-bg); }
+        .node-card.danger-alert .node-date { color: var(--danger-color); font-weight: 700; }
+        .node-card.danger-alert .node-tag { background: var(--danger-color); color: white; font-weight: bold; }
+        .node-card.warning-alert { border: 2px solid var(--warning-border); background-color: var(--warning-bg); }
+        .node-card.warning-alert .node-date { color: var(--warning-color); font-weight: 700; }
+        .node-card.warning-alert .node-tag { background: var(--warning-color); color: white; font-weight: bold; }
+        .node-card.normal-alert { border: 1px solid var(--normal-border); background-color: var(--normal-bg); }
+        .node-card.normal-alert .node-date { color: var(--normal-color); }
+        .node-card.normal-alert .node-tag { background: #dcfce7; color: var(--normal-color); font-weight: 600; }
+        .node-card.archived-alert { border: 1px dashed var(--archived-border); background-color: #f9fafb; }
+        .node-card.archived-alert .node-date { color: var(--archived-text); }
+        .node-card.archived-alert .node-tag { background: #e5e7eb; color: var(--archived-text); }
+
+        .node-date { font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .node-tag { font-size: 12px; padding: 2px 8px; border-radius: 12px; color: var(--text-secondary); }
+
+        .note-input { width: 100%; min-height: 50px; resize: vertical; padding: 8px 10px; border: 1px dashed var(--border-color); border-radius: 4px; font-size: 16px; font-family: inherit; background-color: #ffffff; transition: all 0.2s; outline: none; }
+        .note-input:focus { border-color: var(--primary-color); border-style: solid; box-shadow: 0 0 0 2px rgba(0,82,204,0.1); }
+        .note-input.has-content { border-style: solid; color: var(--text-primary); font-weight: 500; border-color: #a3e6b5; }
+        .project-archived .note-input { background-color: transparent; border-color: transparent; cursor: not-allowed; }
+
+        .section-divider { display: flex; align-items: center; margin: 40px 0 20px 0; color: var(--text-secondary); font-size: 16px; font-weight: 600; }
+        .section-divider::before, .section-divider::after { content: ''; flex: 1; border-bottom: 1px dashed var(--border-color); margin: 0 15px; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(9, 30, 66, 0.54); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: var(--card-bg); padding: 30px; border-radius: 8px; width: 90%; max-width: 450px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+        .modal-content h2 { font-size: 20px; margin-bottom: 20px; color: var(--text-primary); }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+        .btn-cancel { background-color: #ebecf0; color: #42526e; border:none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+        .btn-cancel:hover { background-color: #dfe1e6; }
+        
+        /* 针对 iPad 屏幕列表栏的自适应微调 */
+        @media (max-width: 768px) {
+            .project-header { flex-direction: column; align-items: flex-start; gap: 12px; }
+            .header-right { width: 100%; justify-content: flex-end; border-top: 1px solid #ebecf0; padding-top: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>💼 商务项目全局看板 (iPad端全屏版)</h1>
+
+    <div class="form-section">
+        <div class="form-inputs">
+            <div class="input-group">
+                <label>项目名称</label>
+                <input type="text" id="pName" placeholder="例如：某学校弱电改造工程">
+            </div>
+            <div class="input-group">
+                <label>对接负责人</label>
+                <input type="text" id="pContact" placeholder="例如：王总 (138xxxx)">
+            </div>
+            <div class="input-group">
+                <label>首次接洽日</label>
+                <input type="date" id="pDate">
+            </div>
+            <div class="input-group">
+                <label>跟进周期</label>
+                <select id="pCycle">
+                    <option value="5">每 5 天</option>
+                    <option value="7">每 7 天</option>
+                    <option value="10" selected>每 10 天</option>
+                    <option value="14">每 14 天 (双周)</option>
+                    <option value="15">每 15 天</option>
+                    <option value="30">每 30 天 (单月)</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="btn-primary" onclick="addProject()">+ 建立项目跟进线</button>
+        </div>
+    </div>
+
+    <div class="project-list" id="activeContainer"></div>
+
+    <div id="archivedWrapper" style="display: none;">
+        <div class="section-divider">📁 已确认丢失与归档区</div>
+        <div class="project-list" id="archivedContainer"></div>
+    </div>
+</div>
+
+<div id="editModal" class="modal-overlay">
+    <div class="modal-content">
+        <h2>✏️ 修改项目信息</h2>
+        <input type="hidden" id="editProjectId">
+        <div class="input-group" style="margin-bottom: 16px;">
+            <label>修改项目名称</label>
+            <input type="text" id="editPName">
+        </div>
+        <div class="input-group" style="margin-bottom: 16px;">
+            <label>修改对接负责人</label>
+            <input type="text" id="editPContact">
+        </div>
+        <div class="input-group" style="margin-bottom: 16px;">
+            <label>修改首次接洽日期</label>
+            <input type="date" id="editPDate">
+        </div>
+        <div class="input-group" style="margin-bottom: 16px;">
+            <label>调整跟进频率</label>
+            <select id="editPCycle">
+                <option value="5">每 5 天</option>
+                <option value="7">每 7 天</option>
+                <option value="10">每 10 天</option>
+                <option value="14">每 14 天</option>
+                <option value="15">每 15 天</option>
+                <option value="30">每 30 天</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeEditModal()">取消</button>
+            <button class="btn-primary" onclick="saveProjectEdit()">保存并重排周期</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'business_followup_projects';
+    const MAX_DAYS = 180; 
+    let currentExpandedId = null;
+
+    const PUBLIC_HOLIDAYS = [
+        '2026-01-01', '2026-01-02', '2026-01-03', 
+        '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20',
+        '2026-05-01', '2026-05-04', '2026-05-05', 
+        '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-05', '2026-10-06'
+    ];
+
+    const MAKE_UP_WORKDAYS = [
+        '2026-02-14', '2026-04-26', '2026-09-27', '2026-10-10'
+    ];
+
+    function getNextWorkingDay(dateObj) {
+        let current = new Date(dateObj);
+        while (true) {
+            let y = current.getFullYear();
+            let m = String(current.getMonth() + 1).padStart(2, '0');
+            let dStr = String(current.getDate()).padStart(2, '0');
+            let dateString = `${y}-${m}-${dStr}`;
+            
+            let dayOfWeek = current.getDay(); 
+            let isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+            let isPublicHoliday = PUBLIC_HOLIDAYS.includes(dateString);
+            let isMakeUpWorkday = MAKE_UP_WORKDAYS.includes(dateString);
+
+            if (isPublicHoliday || (isWeekend && !isMakeUpWorkday)) {
+                current.setDate(current.getDate() + 1);
+            } else {
+                return current;
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('pDate').value = getTodayString();
+        renderProjects();
+    });
+
+    function getTodayString() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatChineseDate(dateStr) {
+        const parts = dateStr.split('-');
+        let weekMap = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+        let dateObj = new Date(dateStr);
+        let weekDay = weekMap[dateObj.getDay()];
+        return `${parseInt(parts[1])}月${parseInt(parts[2])}日 (${weekDay})`; 
+    }
+
+    function calculateUrgency(targetDateStr, noteText) {
+        if (noteText && noteText.trim() !== '') return 'normal';
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const targetDate = new Date(targetDateStr); targetDate.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24));
+
+        if (diffDays <= 2) return 'danger';
+        if (diffDays > 2 && diffDays <= 5) return 'warning';
+        return 'normal';
+    }
+
+    function getProjects() {
+        const data = localStorage.getItem(STORAGE_KEY);
+        let projects = data ? JSON.parse(data) : [];
+        return projects.map(p => ({ 
+            ...p, 
+            status: p.status || 'active',
+            cycleDays: p.cycleDays || 10 
+        }));
+    }
+
+    function saveProjects(projects) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    }
+
+    function generateFollowUpNodes(startDateStr, cycleDays) {
+        const nodes = [];
+        let current = new Date(startDateStr);
+        const endDate = new Date(startDateStr);
+        endDate.setDate(endDate.getDate() + MAX_DAYS);
+
+        while (true) {
+            current.setDate(current.getDate() + parseInt(cycleDays));
+            if (current > endDate) break;
+            
+            current = getNextWorkingDay(current);
+
+            const y = current.getFullYear();
+            const m = String(current.getMonth() + 1).padStart(2, '0');
+            const d = String(current.getDate()).padStart(2, '0');
+            nodes.push({ date: `${y}-${m}-${d}`, note: '' });
+        }
+        return nodes;
+    }
+
+    function addProject() {
+        const nameInput = document.getElementById('pName');
+        const contactInput = document.getElementById('pContact');
+        const dateInput = document.getElementById('pDate');
+        const cycleInput = document.getElementById('pCycle'); 
+
+        const name = nameInput.value.trim();
+        const contact = contactInput.value.trim();
+        const startDate = dateInput.value;
+        const cycleDays = parseInt(cycleInput.value);
+
+        if (!name || !contact || !startDate) return alert('请完整填写项目信息！');
+
+        const newProject = {
+            id: 'proj_' + Date.now(),
+            name: name,
+            contact: contact,
+            startDate: startDate,
+            cycleDays: cycleDays, 
+            status: 'active',
+            nodes: generateFollowUpNodes(startDate, cycleDays)
+        };
+
+        const projects = getProjects();
+        projects.push(newProject);
+        saveProjects(projects);
+
+        nameInput.value = ''; contactInput.value = '';
+        renderProjects();
+    }
+
+    function moveProjectUp(projectId, event) {
+        event.stopPropagation();
+        let projects = getProjects();
+        const index = projects.findIndex(p => p.id === projectId);
+        if (index <= 0) return;
+        
+        let prevIndex = -1;
+        for (let i = index - 1; i >= 0; i--) {
+            if (projects[i].status !== 'archived') { prevIndex = i; break; }
+        }
+        
+        if (prevIndex !== -1) {
+            [projects[prevIndex], projects[index]] = [projects[index], projects[prevIndex]];
+            saveProjects(projects);
+            renderProjects();
+        }
+    }
+
+    function moveProjectDown(projectId, event) {
+        event.stopPropagation();
+        let projects = getProjects();
+        const index = projects.findIndex(p => p.id === projectId);
+        if (index === -1 || index >= projects.length - 1) return;
+        
+        let nextIndex = -1;
+        for (let i = index + 1; i < projects.length; i++) {
+            if (projects[i].status !== 'archived') { nextIndex = i; break; }
+        }
+        
+        if (nextIndex !== -1) {
+            [projects[index], projects[nextIndex]] = [projects[nextIndex], projects[index]];
+            saveProjects(projects);
+            renderProjects();
+        }
+    }
+
+    function openEditModal(projectId, event) {
+        event.stopPropagation();
+        const projects = getProjects();
+        const project = projects.find(p => p.id === projectId);
+        if(!project) return;
+
+        document.getElementById('editProjectId').value = project.id;
+        document.getElementById('editPName').value = project.name;
+        document.getElementById('editPContact').value = project.contact;
+        document.getElementById('editPDate').value = project.startDate;
+        document.getElementById('editPCycle').value = project.cycleDays; 
+
+        document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+        document.getElementById('editModal').style.display = 'none';
+    }
+
+    function saveProjectEdit() {
+        const id = document.getElementById('editProjectId').value;
+        const newName = document.getElementById('editPName').value.trim();
+        const newContact = document.getElementById('editPContact').value.trim();
+        const newDate = document.getElementById('editPDate').value;
+        const newCycle = parseInt(document.getElementById('editPCycle').value); 
+
+        if(!newName || !newContact || !newDate) return alert('信息不能为空！');
+
+        let projects = getProjects();
+        const projectIndex = projects.findIndex(p => p.id === id);
+        
+        if(projectIndex > -1) {
+            const project = projects[projectIndex];
+            project.name = newName;
+            project.contact = newContact;
+            
+            if(project.startDate !== newDate || project.cycleDays !== newCycle) {
+                if(confirm('修改日期或周期会导致所有节点重新排期（自动避开休息日）。系统将为您平移历史备注。确定执行吗？')) {
+                    const oldNodes = project.nodes;
+                    const newNodes = generateFollowUpNodes(newDate, newCycle);
+                    
+                    newNodes.forEach((node, idx) => {
+                        if(oldNodes[idx] && oldNodes[idx].note) {
+                            node.note = oldNodes[idx].note;
+                        }
+                    });
+                    project.startDate = newDate;
+                    project.cycleDays = newCycle; 
+                    project.nodes = newNodes;
+                } else {
+                    return; 
+                }
+            }
+
+            saveProjects(projects);
+            closeEditModal();
+            renderProjects();
+        }
+    }
+
+    function archiveProject(projectId, event) {
+        event.stopPropagation(); 
+        let projects = getProjects();
+        const index = projects.findIndex(p => p.id === projectId);
+        if (index > -1) {
+            projects[index].status = 'archived';
+            if(currentExpandedId === projectId) currentExpandedId = null;
+            saveProjects(projects);
+            renderProjects();
+        }
+    }
+
+    function restoreProject(projectId, event) {
+        event.stopPropagation(); 
+        let projects = getProjects();
+        const index = projects.findIndex(p => p.id === projectId);
+        if (index > -1) {
+            projects[index].status = 'active';
+            saveProjects(projects);
+            renderProjects();
+        }
+    }
+
+    function permanentDeleteProject(projectId, event) {
+        event.stopPropagation(); 
+        if (confirm('警告：彻底删除后数据无法恢复。是否继续？')) {
+            let projects = getProjects();
+            projects = projects.filter(p => p.id !== projectId);
+            saveProjects(projects);
+            renderProjects();
+        }
+    }
+
+    function updateNote(projectId, nodeDate, newNoteText) {
+        const projects = getProjects();
+        const project = projects.find(p => p.id === projectId);
+        if (project) {
+            const node = project.nodes.find(n => n.date === nodeDate);
+            if (node) { node.note = newNoteText; saveProjects(projects); }
+        }
+        renderProjects(); 
+    }
+
+    function toggleProject(projectId) {
+        if (currentExpandedId === projectId) currentExpandedId = null;
+        else currentExpandedId = projectId; 
+        
+        document.querySelectorAll('.project-card').forEach(card => {
+            if (card.dataset.id === currentExpandedId) card.classList.add('expanded');
+            else card.classList.remove('expanded');
+        });
+    }
+
+    function buildProjectCard(project, index, isArchived) {
+        let nodesHtml = '';
+        let projectStatus = 'normal'; 
+
+        project.nodes.forEach((node, nodeIndex) => {
+            const urgency = isArchived ? 'archived' : calculateUrgency(node.date, node.note);
+            
+            if (urgency === 'danger') projectStatus = 'danger';
+            if (urgency === 'warning' && projectStatus !== 'danger') projectStatus = 'warning';
+
+            let alertClass = '';
+            let tagText = `第 ${nodeIndex + 1} 次`;
+            let placeholderText = "记录洽谈纪要，填写后解除警报...";
+
+            if (urgency === 'danger') {
+                alertClass = 'danger-alert'; tagText = '🚨 <=2天';
+            } else if (urgency === 'warning') {
+                alertClass = 'warning-alert'; tagText = '⏳ <=5天';
+            } else if (urgency === 'normal') {
+                alertClass = 'normal-alert'; 
+                if(node.note.trim() !== '') tagText = '✅ 已跟进';
+                placeholderText = "添加备注补充...";
+            } else if (urgency === 'archived') {
+                alertClass = 'archived-alert';
+                placeholderText = "项目已丢失";
+            }
+
+            const contentClass = node.note.trim() ? 'has-content' : '';
+            const readOnlyAttr = isArchived ? 'readonly' : '';
+
+            nodesHtml += `
+                <div class="node-card ${alertClass}">
+                    <div class="node-date">
+                        ${formatChineseDate(node.date)}
+                        <span class="node-tag">${tagText}</span>
+                    </div>
+                    <div>
+                        <textarea 
+                            class="note-input ${contentClass}" 
+                            placeholder="${placeholderText}"
+                            ${readOnlyAttr}
+                            onchange="updateNote('${project.id}', '${node.date}', this.value)"
+                            onclick="event.stopPropagation()" 
+                        >${node.note}</textarea>
+                    </div>
+                </div>
+            `;
+        });
+
+        const seqNumber = String(index + 1).padStart(2, '0');
+        let cardOuterClass = '';
+        let badgeHtml = '';
+        let actionButtons = '';
+        
+        if (isArchived) {
+            cardOuterClass = 'project-archived';
+            badgeHtml = '<span class="header-badge badge-archived">已丢失</span>';
+            actionButtons = `
+                <button class="btn-restore" onclick="restoreProject('${project.id}', event)">激活重启</button>
+                <button class="btn-danger" onclick="permanentDeleteProject('${project.id}', event)">彻底删除</button>
+            `;
+        } else {
+            if (projectStatus === 'danger') {
+                cardOuterClass = 'project-danger'; badgeHtml = '<span class="header-badge badge-danger">🚨 极危</span>';
+            } else if (projectStatus === 'warning') {
+                cardOuterClass = 'project-warning'; badgeHtml = '<span class="header-badge badge-warning">⏳ 待跟进</span>';
+            } else {
+                cardOuterClass = 'project-normal'; badgeHtml = '<span class="header-badge badge-normal">✅ 良好</span>';
+            }
+            
+            actionButtons = `
+                <button class="btn-icon" title="上移" onclick="moveProjectUp('${project.id}', event)">⬆️</button>
+                <button class="btn-icon" title="下移" onclick="moveProjectDown('${project.id}', event)">⬇️</button>
+                <button class="btn-edit" onclick="openEditModal('${project.id}', event)">修改</button>
+                <button class="btn-archive" onclick="archiveProject('${project.id}', event)">标记丢失</button>
+            `;
+        }
+
+        const expandedClass = (project.id === currentExpandedId) ? 'expanded' : '';
+
+        const card = document.createElement('div');
+        card.className = `project-card ${cardOuterClass} ${expandedClass}`;
+        card.dataset.id = project.id;
+        card.innerHTML = `
+            <div class="project-header" onclick="toggleProject('${project.id}')">
+                <div class="header-left">
+                    <span class="seq-num">${seqNumber}</span>
+                    <span class="project-title">${project.name}</span>
+                    <span class="project-contact">对接人: ${project.contact}</span>
+                    ${badgeHtml}
+                </div>
+                <div class="header-right">
+                    ${actionButtons}
+                    <span class="arrow-icon">▼</span>
+                </div>
+            </div>
+            <div class="project-details">
+                <div style="font-size:13px; color:#5e6c84; margin-bottom:16px;">
+                    首次接洽日：${project.startDate} &nbsp;|&nbsp; 商务跟进频率：<b>每 ${project.cycleDays} 天</b>
+                </div>
+                <div class="nodes-grid">
+                    ${nodesHtml}
+                </div>
+            </div>
+        `;
+        return card;
+    }
+
+    function renderProjects() {
+        const allProjects = getProjects();
+        const activeContainer = document.getElementById('activeContainer');
+        const archivedContainer = document.getElementById('archivedContainer');
+        const archivedWrapper = document.getElementById('archivedWrapper');
+
+        activeContainer.innerHTML = ''; archivedContainer.innerHTML = '';
+
+        const activeProjects = allProjects.filter(p => p.status !== 'archived');
+        const archivedProjects = allProjects.filter(p => p.status === 'archived');
+
+        if (activeProjects.length === 0) {
+            activeContainer.innerHTML = '<div style="text-align:center; color:#5e6c84; padding:40px;">当前暂无跟进项目，开启新的商务开拓吧！</div>';
+        } else {
+            activeProjects.forEach((p, index) => activeContainer.appendChild(buildProjectCard(p, index, false)));
+        }
+
+        if (archivedProjects.length > 0) {
+            archivedWrapper.style.display = 'block';
+            archivedProjects.forEach((p, index) => archivedContainer.appendChild(buildProjectCard(p, index, true)));
+        } else {
+            archivedWrapper.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
